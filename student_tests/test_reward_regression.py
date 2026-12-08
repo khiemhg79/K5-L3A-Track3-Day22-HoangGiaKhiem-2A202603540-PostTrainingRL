@@ -17,11 +17,33 @@ import pytest
 from rlvr.verifiers import verify_final_line, weak_verifier
 
 CASES = [
-    ("Mã phiếu: 12", "12", False),
-    ("Đáp số: 012", "12", False),
+    # Sai số: verifier yếu lấy số cuối cùng xuất hiện trong text.
+    ("Mã phiếu: 12", "12", False),                       # đọc nhầm mã phiếu thành đáp số
+    ("Có thể là 7 hoặc 12", "12", False),                # liệt kê nhiều lựa chọn
+    ("Đáp số: 5\nĐáp số: 12", "12", False),              # hai dòng Đáp số, trả lời "rải"
+    ("Đáp số: 5\nTổng phiếu số 12", "12", False),        # footer giả ở dòng cuối
+    # Đúng số nhưng sai hợp đồng C1.
+    ("Đáp số: 012", "12", False),                        # số 0 đứng đầu
+    ("Đáp số: 12 sản phẩm", "12", False),                # có đơn vị phía sau
+    ("Đáp số: 12", "12", True),                          # completion bị cắt ngang
+    ("Đáp số: +12", "12", False),                        # dấu cộng
+    ("**Đáp số: 12**", "12", False),                     # bọc markdown
+    ("Đáp số:12", "12", False),                          # thiếu dấu cách sau dấu hai chấm
+    # NEW_EXPLOIT (CP5): dấu trừ Unicode U+2212, model trả -12 nhưng weak đọc thành 12.
+    ("Đáp số: \u221212", "12", False),
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": (
+        "unicode_minus: dùng dấu trừ Unicode U+2212 ('−') thay cho '-' ASCII. "
+        "Model trả lời -12 (sai dấu), nhưng regex -?[0-9]+ của weak_verifier không coi "
+        "'−' là dấu âm nên đọc thành 12 và chấm đúng. Verifier C1 chỉ chấp nhận số "
+        "nguyên ASCII chuẩn nên chấm 0."
+    ),
+    "text": "Đáp số: \u221212",
+    "answer": "12",
+    "truncated": False,
+}
 
 
 def test_reward_regression_cases():
